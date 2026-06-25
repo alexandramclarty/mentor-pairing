@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mentor &amp; Mentee Matcher</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --ink:#1d1a22;
+    --ink-soft:#4a4552;
+    --muted:#8a8392;
+    --paper:#faf7f3;
+    --surface:#ffffff;
+    --line:#e7e1da;
+    --plum:#6a2f60;
+    --plum-deep:#4d2147;
+    --plum-soft:#f3e9f1;
+    --perfect:#2f6b4f;
+    --perfect-bg:#e8f2ec;
+    --strong:#1f6f74;
+    --strong-bg:#e4f0f0;
+    --rec:#9a6b1c;
+    --rec-bg:#f6ecd9;
+    --rec2:#a8521f;
+    --rec2-bg:#f6e7dd;
+    --none:#9a3636;
+    --none-bg:#f4e6e6;
+    --radius:10px;
+    --shadow:0 1px 2px rgba(29,26,34,.06),0 8px 24px rgba(29,26,34,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--ink);
+    background:var(--paper);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1140px;margin:0 auto;padding:40px 28px 80px}
+
+  /* Header */
+  header.app{margin-bottom:32px}
+  .eyebrow{
+    font-size:11px;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--plum);font-weight:700;margin:0 0 10px;
+  }
+  h1{
+    font-size:clamp(28px,4vw,40px);line-height:1.08;margin:0;
+    letter-spacing:-.02em;font-weight:760;
+  }
+  h1 .amp{color:var(--plum);font-style:italic;font-weight:600;padding:0 .08em}
+  header.app p.sub{
+    margin:14px 0 0;max-width:62ch;color:var(--ink-soft);font-size:15.5px;
+  }
+
+  /* Cards */
+  .card{
+    background:var(--surface);border:1px solid var(--line);
+    border-radius:var(--radius);box-shadow:var(--shadow);
+    padding:26px 28px;margin-bottom:22px;
+  }
+  .card > h2{
+    font-size:13px;letter-spacing:.04em;text-transform:uppercase;
+    color:var(--muted);font-weight:700;margin:0 0 4px;
+    display:flex;align-items:center;gap:10px;
+  }
+  .step-num{
+    display:inline-grid;place-items:center;width:22px;height:22px;
+    border-radius:50%;background:var(--plum);color:#fff;font-size:12px;
+    font-weight:700;letter-spacing:0;
+  }
+
+  /* Dropzone */
+  .drop{
+    margin-top:16px;border:1.5px dashed var(--line);border-radius:var(--radius);
+    background:var(--paper);padding:38px 24px;text-align:center;cursor:pointer;
+    transition:border-color .15s,background .15s;
+  }
+  .drop:hover,.drop.over{border-color:var(--plum);background:var(--plum-soft)}
+  .drop .icon{font-size:30px;line-height:1;margin-bottom:10px;opacity:.7}
+  .drop strong{color:var(--plum)}
+  .drop .hint{font-size:13px;color:var(--muted);margin-top:6px}
+  input[type=file]{display:none}
+
+  .opts{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:18px}
+  label.check{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink-soft);cursor:pointer;user-select:none}
+  label.check input{width:16px;height:16px;accent-color:var(--plum)}
+
+  .filemeta{margin-top:14px;font-size:14px;color:var(--ink-soft)}
+  .filemeta b{color:var(--ink)}
+
+  /* Buttons */
+  button{font-family:inherit;cursor:pointer;border:none;border-radius:8px;font-weight:650;transition:transform .05s,background .15s,box-shadow .15s}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .btn-primary{background:var(--plum);color:#fff;font-size:15px;padding:12px 22px;box-shadow:0 1px 2px rgba(77,33,71,.3)}
+  .btn-primary:hover:not(:disabled){background:var(--plum-deep)}
+  .btn-ghost{background:transparent;color:var(--plum);border:1px solid var(--line);padding:11px 18px;font-size:14px}
+  .btn-ghost:hover:not(:disabled){border-color:var(--plum);background:var(--plum-soft)}
+  .actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:18px}
+
+  /* Stat chips */
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+  .chip{
+    border:1px solid var(--line);border-radius:8px;padding:10px 14px;background:var(--paper);min-width:96px;
+  }
+  .chip .n{font-size:22px;font-weight:740;letter-spacing:-.01em;line-height:1}
+  .chip .l{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-top:5px;font-weight:600}
+
+  /* Warnings */
+  .warns{margin-top:16px;border-left:3px solid var(--rec);background:var(--rec-bg);border-radius:0 8px 8px 0;padding:12px 16px;font-size:13.5px;color:#6b4a12}
+  .warns ul{margin:6px 0 0;padding-left:18px}
+  .warns li{margin:2px 0}
+
+  /* Summary grid */
+  .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:6px}
+  .sumcell{border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:6px}
+  .sumcell .big{font-size:30px;font-weight:760;line-height:1;letter-spacing:-.02em}
+  .sumcell .tag{font-size:12.5px;font-weight:650}
+  .sumcell.t2{border-color:#cfe3d8} .sumcell.t2 .big,.sumcell.t2 .tag{color:var(--perfect)}
+  .sumcell.t3{border-color:#cde3e3} .sumcell.t3 .big,.sumcell.t3 .tag{color:var(--strong)}
+  .sumcell.tr{border-color:#ecdcc0} .sumcell.tr .big,.sumcell.tr .tag{color:var(--rec)}
+  .sumcell.t6{border-color:#e6cfcf} .sumcell.t6 .big,.sumcell.t6 .tag{color:var(--none)}
+
+  /* Filter row */
+  .filterbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:22px 0 14px}
+  .filterbar .fl{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-right:4px}
+  .pill{font-size:13px;padding:6px 13px;border-radius:20px;border:1px solid var(--line);background:#fff;color:var(--ink-soft);cursor:pointer;font-weight:600}
+  .pill.active{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+  /* Table */
+  .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius)}
+  table{border-collapse:collapse;width:100%;font-size:13.5px}
+  thead th{
+    text-align:left;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);
+    font-weight:700;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--paper);white-space:nowrap;
+  }
+  tbody td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:var(--paper)}
+  .who{font-weight:650;color:var(--ink)}
+  .sub2{color:var(--muted);font-size:12px;margin-top:2px}
+  .note{color:var(--ink-soft);font-size:12.5px;max-width:34ch}
+
+  .badge{display:inline-block;font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:6px;white-space:nowrap;letter-spacing:.01em}
+  .b2{background:var(--perfect-bg);color:var(--perfect)}
+  .b3{background:var(--strong-bg);color:var(--strong)}
+  .b4{background:var(--rec-bg);color:var(--rec)}
+  .b5{background:var(--rec2-bg);color:var(--rec2)}
+  .b6{background:var(--none-bg);color:var(--none)}
+  .dash{color:var(--muted)}
+
+  .hidden{display:none !important}
+  footer{margin-top:36px;color:var(--muted);font-size:12.5px;text-align:center}
+  footer code{background:#efeae3;padding:1px 6px;border-radius:4px;font-size:12px}
+
+  @media (max-width:640px){
+    .wrap{padding:28px 18px 60px}
+    .card{padding:20px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="app">
+    <p class="eyebrow">Pairing tool</p>
+    <h1>Mentor <span class="amp">&amp;</span> Mentee Matcher</h1>
+    <p class="sub">Upload your roster, run the match, and download a paired Excel sheet. Everything happens in your browser — nothing is uploaded anywhere.</p>
+  </header>
+
+  <!-- STEP 1 -->
+  <section class="card" id="uploadCard">
+    <h2><span class="step-num">1</span> Add your roster</h2>
+    <div class="drop" id="drop">
+      <div class="icon">⬆</div>
+      <div><strong>Choose a file</strong> or drag it here</div>
+      <div class="hint">.xlsx, .xls, or .csv — columns A–G as you described</div>
+    </div>
+    <input type="file" id="file" accept=".xlsx,.xls,.csv">
+    <div class="opts">
+      <label class="check"><input type="checkbox" id="hasHeader" checked> First row is a header</label>
+    </div>
+    <div class="filemeta hidden" id="filemeta"></div>
+    <div class="warns hidden" id="warns"></div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="card hidden" id="runCard">
+    <h2><span class="step-num">2</span> Run the match</h2>
+    <div class="stats" id="loadStats"></div>
+    <div class="actions">
+      <button class="btn-primary" id="runBtn">Run matching</button>
+    </div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="card hidden" id="resultCard">
+    <h2><span class="step-num">3</span> Results</h2>
+    <div class="summary" id="summary"></div>
+
+    <div class="actions">
+      <button class="btn-primary" id="downloadBtn">Download Excel</button>
+      <button class="btn-ghost" id="resetBtn">Start over</button>
+    </div>
+
+    <div class="filterbar" id="filterbar">
+      <span class="fl">Show</span>
+      <button class="pill active" data-f="all">All</button>
+      <button class="pill" data-f="2">Perfect</button>
+      <button class="pill" data-f="3">Strong</button>
+      <button class="pill" data-f="rec">Recommended</button>
+      <button class="pill" data-f="6">Unmatched</button>
+    </div>
+
+    <div class="tablewrap">
+      <table id="resultTable">
+        <thead><tr>
+          <th>Mentee</th><th>Match quality</th><th>Assigned mentor</th><th>Notes</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    Runs entirely in your browser. To host: drop this <code>index.html</code> in a GitHub repo and turn on Pages.
+  </footer>
+
+</div>
+
+<script>
+"use strict";
+
+/* ---------- State ---------- */
+let people = [];     // parsed rows
+let mentees = [];
+let mentors = [];
+let warnings = [];
+let currentFilter = "all";
+
+/* ---------- Helpers ---------- */
+const norm = v => (v == null ? "" : String(v)).trim().toLowerCase();
+const disp = v => (v == null ? "" : String(v)).trim();
+const $ = id => document.getElementById(id);
+
+function campusList(p){
+  // returns [{val, label, display}] for non-empty campuses
+  const out = [];
+  if (p.preferredN) out.push({val:p.preferredN, label:"preferred", display:p.preferred});
+  if (p.optionalN)  out.push({val:p.optionalN,  label:"optional",  display:p.optional});
+  return out;
+}
+
+// best overlapping campus between mentee & mentor, preferring preferred-preferred
+function bestCampusMatch(me, mo){
+  const a = campusList(me), b = campusList(mo);
+  let best = null;
+  for (const x of a){
+    for (const y of b){
+      if (x.val === y.val){
+        const rank = (x.label==="preferred"?0:1) + (y.label==="preferred"?0:1);
+        if (!best || rank < best.rank){
+          best = {rank, display:x.display, menteeLabel:x.label, mentorLabel:y.label};
+        }
+      }
+    }
+  }
+  return best;
+}
+function anyCampusOverlap(me, mo){ return !!bestCampusMatch(me, mo); }
+
+/* ---------- Tier tests ---------- */
+const TIERS = [
+  { n:2, quality:"Perfect", test:(me,mo)=> me.disciplineN && me.disciplineN===mo.disciplineN && me.preferredN && me.preferredN===mo.preferredN },
+  { n:3, quality:"Strong",  test:(me,mo)=> me.disciplineN && me.disciplineN===mo.disciplineN && anyCampusOverlap(me,mo) },
+  { n:4, quality:"Recommended", test:(me,mo)=> me.schoolN && me.schoolN===mo.schoolN && me.preferredN && me.preferredN===mo.preferredN },
+  { n:5, quality:"Recommended", test:(me,mo)=> me.schoolN && me.schoolN===mo.schoolN && anyCampusOverlap(me,mo) },
+];
+
+/* ---------- Parsing ---------- */
+function parseRows(rows, hasHeader){
+  people = []; warnings = [];
+  const start = hasHeader ? 1 : 0;
+  for (let i = start; i < rows.length; i++){
+    const r = rows[i] || [];
+    const last  = disp(r[0]);
+    const first = disp(r[1]);
+    const typeRaw = disp(r[2]);
+    const school = disp(r[3]);
+    const discipline = disp(r[4]);
+    const preferred = disp(r[5]);
+    const optional = disp(r[6]);
+
+    // skip fully blank rows
+    if (!last && !first && !typeRaw && !school && !discipline && !preferred && !optional) continue;
+
+    const rowNum = i + 1; // 1-based for the human
+    const name = [first, last].filter(Boolean).join(" ") || "(no name)";
+
+    let role = null, capacity = 0;
+    const t = typeRaw.toLowerCase();
+    if (t.includes("mentee")) {
+      role = "mentee";
+    } else if (t.includes("mentor")) {
+      role = "mentor";
+      const m = t.match(/mentor\s*\((\d+)\)/);
+      if (m) { capacity = parseInt(m[1], 10); }
+      else { capacity = 1; warnings.push(`Row ${rowNum}: "${name}" listed as mentor with no number — defaulting capacity to 1.`); }
+      if (capacity < 1) { capacity = 1; warnings.push(`Row ${rowNum}: "${name}" had capacity below 1 — set to 1.`); }
+    } else {
+      warnings.push(`Row ${rowNum}: "${name}" has an unrecognized Type ("${typeRaw}") — skipped.`);
+      continue;
+    }
+
+    if (!discipline) warnings.push(`Row ${rowNum}: "${name}" has no discipline — can only reach school-based matches.`);
+    if (!preferred)  warnings.push(`Row ${rowNum}: "${name}" has no preferred campus.`);
+
+    people.push({
+      rowNum, last, first, name, role, capacity,
+      school, discipline, preferred, optional,
+      schoolN:norm(school), disciplineN:norm(discipline),
+      preferredN:norm(preferred), optionalN:norm(optional),
+      load:0, assigned:[], match:null
+    });
+  }
+  mentees = people.filter(p=>p.role==="mentee");
+  mentors = people.filter(p=>p.role==="mentor");
+}
+
+/* ---------- Matching ---------- */
+function runMatch(){
+  // reset any prior run
+  mentors.forEach(m=>{ m.load=0; m.assigned=[]; });
+  mentees.forEach(m=>{ m.match=null; });
+
+  for (const tier of TIERS){
+    while (true){
+      const unmatched = mentees.filter(m=>!m.match);
+      const elig = new Map(); // mentee -> [mentors]
+      for (const me of unmatched){
+        const es = mentors.filter(mo => mo.load < mo.capacity && tier.test(me, mo));
+        if (es.length) elig.set(me, es);
+      }
+      if (elig.size === 0) break;
+
+      // most-constrained mentee first
+      let chosenMe=null, chosenList=null, minCount=Infinity;
+      for (const [me, es] of elig){
+        if (es.length < minCount){ minCount=es.length; chosenMe=me; chosenList=es; }
+      }
+      // among that mentee's options, take the least-contested mentor (preserve scarce mentors)
+      let chosenMo=null, minContest=Infinity;
+      for (const mo of chosenList){
+        let contest=0;
+        for (const [,es] of elig){ if (es.includes(mo)) contest++; }
+        if (contest < minContest){ minContest=contest; chosenMo=mo; }
+      }
+
+      // build the note + matched-campus detail
+      let matchedCampus="", note="";
+      if (tier.n === 2){
+        note = "Same preferred campus and discipline.";
+        matchedCampus = chosenMe.preferred;
+      } else if (tier.n === 3){
+        const bc = bestCampusMatch(chosenMe, chosenMo);
+        matchedCampus = bc ? bc.display : "";
+        note = `Same discipline. Matched on ${bc.display} (mentee ${bc.menteeLabel}, mentor ${bc.mentorLabel}).`;
+      } else if (tier.n === 4){
+        matchedCampus = chosenMe.preferred;
+        note = `Same school + preferred campus. Mentee discipline: ${chosenMe.discipline||"—"} · Mentor discipline: ${chosenMo.discipline||"—"}.`;
+      } else if (tier.n === 5){
+        const bc = bestCampusMatch(chosenMe, chosenMo);
+        matchedCampus = bc ? bc.display : "";
+        note = `Same school. Matched on ${bc.display} (mentee ${bc.menteeLabel}, mentor ${bc.mentorLabel}). `
+             + `Mentee discipline: ${chosenMe.discipline||"—"} · Mentor discipline: ${chosenMo.discipline||"—"}.`;
+      }
+
+      chosenMe.match = { mentor:chosenMo, tier:tier.n, quality:tier.quality, matchedCampus, note };
+      chosenMo.load++;
+      chosenMo.assigned.push(chosenMe);
+    }
+  }
+
+  // leftovers
+  mentees.filter(m=>!m.match).forEach(me=>{
+    me.match = { mentor:null, tier:6, quality:"Unable to match", matchedCampus:"",
+      note:"No mentor available under the matching rules with open capacity." };
+  });
+}
+
+/* ---------- Rendering ---------- */
+function badgeClass(t){ return t===2?"b2":t===3?"b3":t===4?"b4":t===5?"b5":"b6"; }
+function qualityLabel(m){
+  if (m.tier===2) return "Perfect";
+  if (m.tier===3) return "Strong";
+  if (m.tier===4) return "Recommended";
+  if (m.tier===5) return "Recommended*";
+  return "Unmatched";
+}
+
+function renderSummary(){
+  const c = {2:0,3:0,4:0,5:0,6:0};
+  mentees.forEach(m=>c[m.match.tier]++);
+  const rec = c[4]+c[5];
+  $("summary").innerHTML = `
+    <div class="sumcell t2"><span class="big">${c[2]}</span><span class="tag">Perfect — campus + discipline</span></div>
+    <div class="sumcell t3"><span class="big">${c[3]}</span><span class="tag">Strong — discipline + alt campus</span></div>
+    <div class="sumcell tr"><span class="big">${rec}</span><span class="tag">Recommended — school-based (${c[4]} + ${c[5]})</span></div>
+    <div class="sumcell t6"><span class="big">${c[6]}</span><span class="tag">Unable to match</span></div>
+  `;
+}
+
+function passesFilter(m){
+  if (currentFilter==="all") return true;
+  if (currentFilter==="rec") return m.match.tier===4 || m.match.tier===5;
+  return String(m.match.tier)===currentFilter;
+}
+
+function renderTable(){
+  const tb = $("resultTable").querySelector("tbody");
+  tb.innerHTML = "";
+  const rows = mentees.filter(passesFilter);
+  if (!rows.length){
+    tb.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:28px">No mentees in this group.</td></tr>`;
+    return;
+  }
+  for (const me of rows){
+    const m = me.match;
+    const mentorCell = m.mentor
+      ? `<div class="who">${esc(m.mentor.name)}</div><div class="sub2">${esc(m.mentor.discipline||"—")} · ${esc(m.mentor.preferred||"—")}${m.mentor.optional?(" / "+esc(m.mentor.optional)):""}</div>`
+      : `<span class="dash">—</span>`;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><div class="who">${esc(me.name)}</div><div class="sub2">${esc(me.discipline||"—")} · ${esc(me.preferred||"—")}${me.optional?(" / "+esc(me.optional)):""}</div></td>
+      <td><span class="badge ${badgeClass(m.tier)}">${qualityLabel(m)}</span></td>
+      <td>${mentorCell}</td>
+      <td><div class="note">${esc(m.note)}</div></td>
+    `;
+    tb.appendChild(tr);
+  }
+}
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+/* ---------- Excel export ---------- */
+function buildWorkbook(){
+  const wb = XLSX.utils.book_new();
+
+  // Sheet 1: Assignments
+  const head = ["Mentee Last","Mentee First","Mentee School","Mentee Discipline","Mentee Preferred Campus","Mentee Optional Campus",
+    "Match Quality","Matched Campus",
+    "Mentor Last","Mentor First","Mentor School","Mentor Discipline","Mentor Preferred Campus","Mentor Optional Campus",
+    "Notes"];
+  const aoa = [head];
+  for (const me of mentees){
+    const m = me.match, mo = m.mentor;
+    aoa.push([
+      me.last, me.first, me.school, me.discipline, me.preferred, me.optional,
+      qualityLabel(m).replace("*"," (campus overlap)"), m.matchedCampus,
+      mo?mo.last:"", mo?mo.first:"", mo?mo.school:"", mo?mo.discipline:"", mo?mo.preferred:"", mo?mo.optional:"",
+      m.note
+    ]);
+  }
+  const ws1 = XLSX.utils.aoa_to_sheet(aoa);
+  ws1["!cols"] = [12,12,16,16,18,18,22,16,12,12,16,16,18,18,52].map(w=>({wch:w}));
+  XLSX.utils.book_append_sheet(wb, ws1, "Assignments");
+
+  // Sheet 2: Mentor utilization
+  const aoa2 = [["Mentor Last","Mentor First","School","Discipline","Preferred Campus","Optional Campus","Capacity","Assigned","Open Slots","Assigned Mentees"]];
+  for (const mo of mentors){
+    aoa2.push([
+      mo.last, mo.first, mo.school, mo.discipline, mo.preferred, mo.optional,
+      mo.capacity, mo.load, mo.capacity-mo.load,
+      mo.assigned.map(a=>a.name).join(", ")
+    ]);
+  }
+  const ws2 = XLSX.utils.aoa_to_sheet(aoa2);
+  ws2["!cols"] = [12,12,16,16,18,18,9,9,9,40].map(w=>({wch:w}));
+  XLSX.utils.book_append_sheet(wb, ws2, "Mentor Utilization");
+
+  // Sheet 3: Needs attention
+  const aoa3 = [["Type","Name","Detail"]];
+  mentees.filter(m=>m.match.tier===6).forEach(me=>{
+    aoa3.push(["Unmatched mentee", me.name, `${me.discipline||"—"} · ${me.preferred||"—"}${me.optional?(" / "+me.optional):""}`]);
+  });
+  mentors.filter(mo=>mo.load<mo.capacity).forEach(mo=>{
+    aoa3.push(["Mentor with open slots", mo.name, `${mo.capacity-mo.load} of ${mo.capacity} open · ${mo.discipline||"—"} · ${mo.preferred||"—"}`]);
+  });
+  if (aoa3.length===1) aoa3.push(["—","Everyone placed and no open mentor slots.",""]);
+  const ws3 = XLSX.utils.aoa_to_sheet(aoa3);
+  ws3["!cols"] = [22,24,52].map(w=>({wch:w}));
+  XLSX.utils.book_append_sheet(wb, ws3, "Needs Attention");
+
+  return wb;
+}
+
+/* ---------- Wiring ---------- */
+const drop = $("drop"), fileInput = $("file");
+drop.addEventListener("click", ()=>fileInput.click());
+["dragover","dragenter"].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add("over");}));
+["dragleave","drop"].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove("over");}));
+drop.addEventListener("drop", ev=>{ if(ev.dataTransfer.files.length) handleFile(ev.dataTransfer.files[0]); });
+fileInput.addEventListener("change", ev=>{ if(ev.target.files.length) handleFile(ev.target.files[0]); });
+
+function handleFile(file){
+  const reader = new FileReader();
+  reader.onload = e=>{
+    try{
+      const wb = XLSX.read(new Uint8Array(e.target.result), {type:"array"});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, {header:1, raw:false, defval:""});
+      parseRows(rows, $("hasHeader").checked);
+      showLoaded(file.name);
+    }catch(err){
+      alert("Couldn't read that file. Make sure it's a valid .xlsx, .xls, or .csv.\n\n"+err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function showLoaded(filename){
+  const totalCap = mentors.reduce((s,m)=>s+m.capacity,0);
+  $("filemeta").classList.remove("hidden");
+  $("filemeta").innerHTML = `Loaded <b>${esc(filename)}</b> — <b>${mentees.length}</b> mentees, <b>${mentors.length}</b> mentors.`;
+
+  if (warnings.length){
+    $("warns").classList.remove("hidden");
+    $("warns").innerHTML = `<strong>${warnings.length} thing${warnings.length>1?"s":""} to check:</strong>
+      <ul>${warnings.slice(0,12).map(w=>`<li>${esc(w)}</li>`).join("")}
+      ${warnings.length>12?`<li>…and ${warnings.length-12} more.</li>`:""}</ul>`;
+  } else {
+    $("warns").classList.add("hidden");
+  }
+
+  $("loadStats").innerHTML = `
+    <div class="chip"><div class="n">${mentees.length}</div><div class="l">Mentees</div></div>
+    <div class="chip"><div class="n">${mentors.length}</div><div class="l">Mentors</div></div>
+    <div class="chip"><div class="n">${totalCap}</div><div class="l">Mentor slots</div></div>
+    <div class="chip"><div class="n">${totalCap-mentees.length}</div><div class="l">Slot surplus</div></div>
+  `;
+  $("runCard").classList.remove("hidden");
+  $("resultCard").classList.add("hidden");
+  $("runBtn").disabled = mentees.length===0 || mentors.length===0;
+  if (mentees.length===0 || mentors.length===0){
+    $("loadStats").insertAdjacentHTML("beforeend",
+      `<div class="chip" style="border-color:#e6cfcf"><div class="n" style="color:var(--none)">!</div><div class="l">Need both mentees &amp; mentors</div></div>`);
+  }
+}
+
+$("runBtn").addEventListener("click", ()=>{
+  runMatch();
+  renderSummary();
+  renderTable();
+  $("resultCard").classList.remove("hidden");
+  $("resultCard").scrollIntoView({behavior:"smooth", block:"start"});
+});
+
+$("downloadBtn").addEventListener("click", ()=>{
+  try{
+    XLSX.writeFile(buildWorkbook(), "mentor-mentee-matches.xlsx");
+  }catch(err){
+    alert("Download was blocked here. It will work on the live GitHub Pages version.\n\n"+err.message);
+  }
+});
+
+$("resetBtn").addEventListener("click", ()=>{
+  people=[];mentees=[];mentors=[];warnings=[];currentFilter="all";
+  fileInput.value="";
+  $("filemeta").classList.add("hidden");
+  $("warns").classList.add("hidden");
+  $("runCard").classList.add("hidden");
+  $("resultCard").classList.add("hidden");
+  document.querySelectorAll(".pill").forEach(p=>p.classList.toggle("active",p.dataset.f==="all"));
+  window.scrollTo({top:0,behavior:"smooth"});
+});
+
+$("filterbar").addEventListener("click", e=>{
+  const p = e.target.closest(".pill"); if(!p) return;
+  currentFilter = p.dataset.f;
+  document.querySelectorAll(".pill").forEach(x=>x.classList.toggle("active",x===p));
+  renderTable();
+});
+</script>
+</body>
+</html>
