@@ -191,6 +191,9 @@
   <section class="card hidden" id="runCard">
     <h2><span class="step-num">2</span> Run the match</h2>
     <div class="stats" id="loadStats"></div>
+    <div class="opts" style="margin-top:18px">
+      <label class="check"><input type="checkbox" id="balanceLoads" checked> Balance mentor loads — give every mentor a mentee before doubling up two-slot mentors</label>
+    </div>
     <div class="actions">
       <button class="btn-primary" id="runBtn">Run matching</button>
     </div>
@@ -332,6 +335,7 @@ function parseRows(rows, hasHeader){
 
 /* ---------- Matching ---------- */
 function runMatch(){
+  const balanceLoads = $("balanceLoads").checked;
   // reset any prior run
   mentors.forEach(m=>{ m.load=0; m.assigned=[]; });
   mentees.forEach(m=>{ m.match=null; });
@@ -351,12 +355,18 @@ function runMatch(){
       for (const [me, es] of elig){
         if (es.length < minCount){ minCount=es.length; chosenMe=me; chosenList=es; }
       }
-      // among that mentee's options, take the least-contested mentor (preserve scarce mentors)
-      let chosenMo=null, minContest=Infinity;
+      // pick the mentor for this mentee.
+      // balanceLoads ON: prefer the emptiest mentor first, then the least-contested.
+      // balanceLoads OFF: prefer the least-contested mentor first, then the emptiest.
+      // (Never downgrades the tier — chosenList is already all same-tier, in-capacity mentors.)
+      let chosenMo=null, best=null;
       for (const mo of chosenList){
         let contest=0;
         for (const [,es] of elig){ if (es.includes(mo)) contest++; }
-        if (contest < minContest){ minContest=contest; chosenMo=mo; }
+        const key = balanceLoads ? [mo.load, contest] : [contest, mo.load];
+        if (best===null || key[0]<best[0] || (key[0]===best[0] && key[1]<best[1])){
+          best=key; chosenMo=mo;
+        }
       }
 
       // build the note + matched-campus detail
